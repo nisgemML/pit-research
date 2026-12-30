@@ -112,7 +112,7 @@ def build(data: Path, config: dict[str, Any], stage: str = "study") -> Graph:
         raise FileNotFoundError(f"{len(missing)} SEC files are missing, from {missing[0]} to {missing[-1]}; "
                                 "run `pit fetch-sec` first")
     tasks = [Task(f"parse-{q}", sec.parse_task, params={"path": str(p)}, files=[p]) for q, p in zips.items()]
-    tasks += [Task("facts", merge, needs=[t.name for t in tasks]), Task("audit", audit, needs=["facts"]),
+    tasks += [Task("facts", merge, needs=[t.name for t in tasks]), Task("audit", audit, needs=["facts"], heavy=True),
               Task("manifest", manifest, params={"files": [str(p) for p in zips.values()]}, files=list(zips.values()))]
     if stage == "facts":
         return Graph(tasks, data / "cache")
@@ -124,7 +124,7 @@ def build(data: Path, config: dict[str, Any], stage: str = "study") -> Graph:
     if len(files) < (1 if config["prices"] == "wiki" else 2) or not all(f.exists() for f in files):
         raise FileNotFoundError(f"no {config['prices']} prices in {data}; see `pit fetch-prices --help`")
     both = ["facts", "prices"]
-    tasks.append(Task("prices", load_prices, needs=["facts"], files=files,
+    tasks.append(Task("prices", load_prices, needs=["facts"], files=files, heavy=True,
                       params={"source": config["prices"], "files": [str(f) for f in files]}))
     tasks += [Task(f"run-{v}", run_version, needs=both, params={"name": v, "config": config}, heavy=True)
               for v in study.VERSIONS]

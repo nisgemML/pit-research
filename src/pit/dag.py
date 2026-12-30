@@ -132,8 +132,9 @@ class Graph:
         sorter = TopologicalSorter({n: {m for m in self.tasks[n].needs if m in want} for n in want})
         sorter.prepare()
         # Not fork: a forked copy of a process that has used polars deadlocks on its thread pool.
+        # A new process for every task, because memory freed by a big one is not all given back.
         spawn = multiprocessing.get_context("spawn")
-        pool = ProcessPoolExecutor(workers, mp_context=spawn) if workers > 1 else None
+        pool = ProcessPoolExecutor(workers, mp_context=spawn, max_tasks_per_child=1) if workers > 1 else None
         running: dict[Future, tuple[str, Path]] = {}
         failed: tuple[str, BaseException] | None = None
         try:

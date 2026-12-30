@@ -1,5 +1,6 @@
 import importlib
 import json
+import os
 import sys
 import time
 
@@ -123,6 +124,17 @@ def test_heavy_tasks_never_overlap(tmp_path):
     tasks = [Task(f"t{i}", timed, params={"log": str(log)}, heavy=True) for i in range(3)]
     Graph(tasks, tmp_path / "cache").run(workers=3, log=quiet)
     assert log.read_text().split() == ["start", "stop"] * 3
+
+
+def remember_process(out):
+    (out / "v.json").write_text(str(os.getpid()))
+
+
+def test_every_task_gets_a_new_process(tmp_path):
+    """Memory of one big task must not add to the next."""
+    g = Graph([Task(f"t{i}", remember_process, heavy=True) for i in range(3)], tmp_path / "cache")
+    g.run(workers=2, log=quiet)
+    assert len({value(g, f"t{i}") for i in range(3)}) == 3
 
 
 def test_cycles_duplicates_and_unknown_names_are_refused(tmp_path):
