@@ -8,13 +8,13 @@ Prices: yahoo, 2012-01-03 to 2026-09-29, 3,706 trading days, 4,806 companies wit
 
 Seeing the accounting data too early adds **+8.0% a year** to the combined strategy (95% interval +6.5% to +9.6%; the interval does not include zero).
 
-| combined strategy | return a year | volatility | Sharpe | rank IC | worst loss | turnover a year | values from the future |
+| combined strategy | return a year | volatility | Sharpe | rank IC | worst loss | turnover a year | companies using data from the future |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | honest | +0.0% | 8.4% | 0.00 | 0.0056 | 50.1% | 10.6x | 0.0% |
-| early | +8.3% | 8.6% | 0.96 | 0.0291 | 19.6% | 10.7x | 100.0% |
-| restated | +0.3% | 8.5% | 0.04 | 0.0064 | 50.8% | 10.6x | 100.0% |
-| naive | +8.0% | 8.6% | 0.93 | 0.0286 | 22.2% | 10.8x | 100.0% |
-| lagged | -0.1% | 8.7% | -0.01 | 0.0044 | 51.0% | 10.8x | 100.0% |
+| early | +8.3% | 8.6% | 0.96 | 0.0291 | 19.6% | 10.7x | 44.9% |
+| restated | +0.3% | 8.5% | 0.04 | 0.0064 | 50.8% | 10.6x | 47.2% |
+| naive | +8.0% | 8.6% | 0.93 | 0.0286 | 22.2% | 10.8x | 70.5% |
+| lagged | -0.1% | 8.7% | -0.01 | 0.0044 | 51.0% | 10.8x | 48.6% |
 
 ![Growth of the combined strategy for each version of the data](growth.png)
 
@@ -51,7 +51,7 @@ Before costs. Factor parts use exposures known the day before.
 
 ## The data
 
-405,910 annual and quarterly reports, 6,976,889 numbers. Reports arrive a median of 43 days after the period ends (5th to 95th percentile: 29 to 103 days); 8.0% arrive after more than 90 days.
+405,910 annual and quarterly reports, 6,976,889 numbers. Reports arrive a median of 44 days after the period ends (5th to 95th percentile: 29 to 103 days); 8.0% arrive after more than 90 days.
 
 Of the numbers that appear in more than one filing:
 
@@ -67,16 +67,16 @@ Of the numbers that appear in more than one filing:
 
 SHA-256 of every SEC file used: [data-manifest.json](data-manifest.json).
 
-Dropped while loading: not 10k 10q 33,382, no acceptance time 0, no value 89,998, odd period length 53,356, period after filing 365, duplicate tags 744,793.
+Dropped while loading: not 10k 10q 33,382, no acceptance time 0, part of a company 18,155,013, other unit 14,509, no value 89,998, odd period length 53,356, period after filing 365, duplicate tags 744,793.
 
 ## Replay audit
 
-Everything published after the date was deleted, all factors were rebuilt from the raw tables, and that day's values were compared with the ones from the full data.
+Everything published after the date was deleted, all factors were rebuilt from the raw tables, and that day's values were compared with the ones from the full data. Values are ranks, so one changed company moves many others.
 
-| date | values compared | honest: different | naive: different |
-| --- | ---: | ---: | ---: |
-| 2014-12-11 | 8,484 | 0 | 8,647 |
-| 2017-07-06 | 8,776 | 0 | 8,951 |
-| 2020-02-05 | 9,193 | 0 | 9,552 |
-| 2022-09-02 | 9,450 | 0 | 9,448 |
-| 2025-04-08 | 9,723 | 0 | 9,716 |
+| date | honest: compared | different | naive: compared | different |
+| --- | ---: | ---: | ---: | ---: |
+| 2014-12-11 | 8,484 | 0 | 8,656 | 8,647 |
+| 2017-07-06 | 8,776 | 0 | 8,959 | 8,951 |
+| 2020-02-05 | 9,193 | 0 | 9,558 | 9,552 |
+| 2022-09-02 | 9,450 | 0 | 9,519 | 9,448 |
+| 2025-04-08 | 9,723 | 0 | 9,763 | 9,716 |
