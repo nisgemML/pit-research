@@ -106,7 +106,7 @@ data. **The real run has not been done yet**; its results will be in `docs/resul
 
 ```bash
 pip install -e ".[yahoo]"
-pit fetch-sec --contact you@example.com     # 67 files, about 4 GB; the SEC asks for a contact address
+pit fetch-sec --contact you@example.com     # 67 files, about 6 GB; the SEC asks for a contact address
 pit build                                   # parse, and report on filing delays and restatements
 pit fetch-prices                            # daily prices from Yahoo; can be stopped and continued
 pit study                                   # five versions, audits, docs/results.md
