@@ -33,6 +33,19 @@ The predictions were [committed](docs/predictions.md) before the first run. The 
 predicted, 8.0 found. [What was right and wrong, and what this does not show](docs/study.md#results) ·
 [all results](docs/results.md) · [limitations](docs/limitations.md)
 
+## Architecture
+
+```mermaid
+flowchart LR
+    F["SEC filings<br/>value and filing time"] --> S[("Store<br/>both dates of<br/>every number")]
+    S --> D["12-month values<br/>as known each day"]
+    D --> P["Panel<br/>value and known time"]
+    Q["Daily prices"] --> P
+    P --> G{"Gate"}
+    G -->|"all public in time"| B["Backtest<br/>and risk model"]
+    G -->|"one value too early"| X["LeakError"]
+```
+
 ## Try it
 
 Python 3.11 or newer. No data needed; this makes a synthetic market in the SEC's file format and runs everything on it.
