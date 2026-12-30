@@ -1,4 +1,6 @@
 """The whole system on a market whose truth is known."""
+from datetime import date, datetime
+
 import numpy as np
 import polars as pl
 import pytest
@@ -64,6 +66,14 @@ def test_replay(demo):
     assert any(r["different"] > 0 for r in study.replay(facts, market, config, name="naive"))
 
 
+def test_share_of_companies_using_the_future(demo):
+    """Counted company by company: a single late one must not make it 100%."""
+    _, config, _, facts, market = demo
+    share = {v: study.evaluate(v, facts, market, config)[0].filter(pl.col("factor") == "composite")["leaking_values"][0]
+             for v in ("honest", "restated", "naive")}
+    assert share["honest"] == 0 and 0 < share["restated"] < 0.2 and 0.2 < share["naive"] < 0.8
+
+
 def test_a_restated_number_is_not_visible_before_its_restatement(demo):
     _, _, _, facts, _ = demo
     restated = study.version(facts, "restated")
@@ -83,6 +93,16 @@ def test_market_value_does_not_jump_on_a_split(demo):
     change = cap[1:, split] / cap[:-1, split] - 1
     ok = np.isfinite(change)
     np.testing.assert_allclose(change[ok], market.ret.values[1:, split][ok], atol=1e-9)
+
+
+def test_delay_is_not_confused_by_the_share_count_on_the_cover():
+    """Quarter to 31 March, filed on 10 May, with a cover share count dated 30 April."""
+    facts = pl.DataFrame({"cik": 1, "concept": ["net_income", "net_income", "shares"], "qtrs": [1, 1, 0], "value": 1.0,
+                          "period_end": [date(2020, 3, 31), date(2019, 3, 31), date(2020, 4, 30)],
+                          "known_at": datetime(2020, 5, 10), "adsh": "a"}).with_columns(
+        pl.col("known_at").cast(pl.Datetime("us")))
+    delay = study.data_audit(facts)["delay"]
+    assert delay["filings"].to_list() == [1] and delay["p50"].to_list() == [40.0]
 
 
 def test_compare_measures_a_known_difference():

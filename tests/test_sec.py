@@ -41,6 +41,14 @@ def test_ignores_what_is_not_a_company_total(tmp_path, bad):
     assert make(tmp_path, [bad])[1].height == 0
 
 
+def test_every_dropped_row_is_counted(tmp_path):
+    row = "a1\tNetIncomeLoss\tv\t20180331\t{}\t{}\t{}\t\t{}\t".format
+    counts = make(tmp_path, [row(1, "USD", "", 5), row(2, "USD", "Segment=Europe;", 5), row(3, "EUR", "", 5),
+                             row(2, "USD", "", ""), row(7, "USD", "", 5)])[2]
+    assert {k: counts[k] for k in ("part_of_a_company", "other_unit", "no_value", "odd_period_length", "facts")} == {
+        "part_of_a_company": 1, "other_unit": 1, "no_value": 1, "odd_period_length": 1, "facts": 1}
+
+
 def test_older_files_without_a_segments_column(tmp_path):
     header = NUM.replace("\tsegments", "")
     facts = make(tmp_path, ["a1\tNetIncomeLoss\tv\t20180331\t1\tUSD\t\t5\t"], header=header)[1]

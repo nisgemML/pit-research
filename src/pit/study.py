@@ -104,8 +104,8 @@ def universe(p: Mapping[str, Panel], top: int, min_price: float) -> Panel:
     return volume.apply(largest, reads="row")
 
 
-def factors(p: Mapping[str, Panel], top: int, min_price: float) -> dict[str, Panel]:
-    """Seven textbook factors, each oriented so that high should be good, and their average rank."""
+def raw_factors(p: Mapping[str, Panel], top: int, min_price: float) -> dict[str, Panel]:
+    """Seven textbook factors for the companies in the universe, each oriented so that high should be good."""
     cap, assets = market_cap(p), p["assets"].where(p["assets"])
     earlier = p["assets_prior"].where(p["assets_prior"])
     sales_earlier = p["revenue_prior"].where(p["revenue_prior"])
@@ -119,7 +119,16 @@ def factors(p: Mapping[str, Panel], top: int, min_price: float) -> dict[str, Pan
         "earnings_growth": (p["net_income"] - p["net_income_prior"]) / earlier,
     }
     member = universe(p, top, min_price)
-    out = {name: x.where(member).rank() for name, x in raw.items()}
+    return {name: x.where(member) for name, x in raw.items()}
+
+
+def factors(p: Mapping[str, Panel], top: int, min_price: float) -> dict[str, Panel]:
+    """The factors as ranks, and the rank of their average."""
+    return _rank_and_combine(raw_factors(p, top, min_price))
+
+
+def _rank_and_combine(raw: Mapping[str, Panel]) -> dict[str, Panel]:
+    out = {name: x.rank() for name, x in raw.items()}
     ranks = list(out.values())
     total, present = ranks[0].fill(0.0), (ranks[0] * 0.0 + 1.0).fill(0.0)
     for r in ranks[1:]:
@@ -145,11 +154,16 @@ def evaluate(name: str, facts: pl.DataFrame, market: Market, config: dict) -> tu
     """Run every factor on one version. Returns (summary rows, daily returns)."""
     rows = decision_rows(market, config["every"])
     decisions = market.decisions[rows]
-    f = factors(inputs(version(facts, name), market, rows), config["top"], config["min_price"])
+    raw = raw_factors(inputs(version(facts, name), market, rows), config["top"], config["min_price"])
+    f = _rank_and_combine(raw)
+    # One late company makes a whole ranking late, which is right for the gate but says little as a
+    # number. For the report, count the companies whose own accounting data was not public yet.
+    late = {k: x.leaks(decisions) & np.isfinite(x.values) for k, x in raw.items()}
+    late[PRIMARY] = np.any(list(late.values()), axis=0)
     table, daily = [], {"date": market.dates}
     for factor, panel in f.items():
         used = ~np.isnan(panel.values)
-        leaking = panel.leaks(decisions) & used
+        leaking = late[factor] & used
         if name == "honest":
             signal = panel.decide(decisions)         # raises if anything is wrong
         else:
@@ -174,7 +188,7 @@ def compare(daily: Mapping[str, pl.DataFrame], start: int = 0) -> pl.DataFrame:
         for v in others:
             x = daily[v][factor].to_numpy()[start:] - base
             mean, lo, hi = backtest.bootstrap_mean(x)
-            # For the 28 comparisons other than the main one, a stricter interval (Bonferroni).
+            # For looking at all of them at once, a stricter interval (Bonferroni).
             _, blo, bhi = backtest.bootstrap_mean(x, level=1 - 0.05 / (len(factor_names) * len(others)), draws=20000)
             rows.append({"factor": factor, "version": v, "extra_return": mean, "low": lo, "high": hi,
                          "low_strict": blo, "high_strict": bhi})
@@ -185,7 +199,9 @@ def data_audit(facts: pl.DataFrame) -> dict[str, pl.DataFrame]:
     """What the filings alone say about delay and restatement. Needs no prices."""
     first = facts.sort(["known_at", "adsh"]).unique(KEY, keep="first", maintain_order=True)
     # A number first seen as last year's comparison is old news. Delay only makes sense for the current period.
-    current = first.filter(pl.col("period_end") == pl.col("period_end").max().over("adsh")).with_columns(
+    # The share count on the cover is dated weeks after the period, so it says nothing about the delay.
+    dated = first.filter(pl.col("concept") != "shares")
+    current = dated.filter(pl.col("period_end") == pl.col("period_end").max().over("adsh")).with_columns(
         ((pl.col("known_at") - pl.col("period_end").cast(pl.Datetime("us"))).dt.total_seconds() / 86400).alias("days"))
     delay = (current.unique("adsh").select(
         pl.len().alias("filings"),
@@ -230,8 +246,8 @@ def replay(facts: pl.DataFrame, market: Market, config: dict, checks: int = 5, n
         past = facts.filter(pl.col("known_at") <= pl.lit(int(market.decisions[d])).cast(pl.Datetime("us")))
         then = market.until(d)
         again = factors(inputs(version(past, name), then, rows[: i + 1]), config["top"], config["min_price"])
-        different = sum(int((~np.isclose(full[k].values[i], again[k].values[i], rtol=1e-9, atol=1e-12,
-                                         equal_nan=True)).sum()) for k in full)
-        out.append({"date": str(market.dates[d]), "facts": past.height, "values": sum(
-            int(np.isfinite(full[k].values[i]).sum()) for k in full), "different": different})
+        pairs = [(full[k].values[i], again[k].values[i]) for k in full]
+        different = sum(int((~np.isclose(a, b, rtol=1e-9, atol=1e-12, equal_nan=True)).sum()) for a, b in pairs)
+        compared = sum(int((np.isfinite(a) | np.isfinite(b)).sum()) for a, b in pairs)
+        out.append({"date": str(market.dates[d]), "facts": past.height, "values": compared, "different": different})
     return out

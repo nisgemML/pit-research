@@ -115,11 +115,13 @@ def parse(path: Path) -> tuple[pl.DataFrame, pl.DataFrame, dict[str, int]]:
 
     tags = pl.DataFrame([(t, c, r, CONCEPTS[c][1]) for t, (c, r) in TAG_RANK.items()],
                         schema=["tag", "concept", "rank", "unit"], orient="row")
+    num = num.join(filings.select("adsh", "cik", "known_at", "filed"), on="adsh").join(tags, on="tag")
+    whole = num.filter(_blank("segments") & _blank("coreg"))
+    counts["part_of_a_company"] = num.height - whole.height
+    right_unit = whole.filter(pl.col("uom") == pl.col("unit"))
+    counts["other_unit"] = whole.height - right_unit.height
     facts = (
-        num.lazy()
-        .join(tags.lazy(), on="tag").filter(pl.col("uom") == pl.col("unit"))
-        .filter(_blank("segments") & _blank("coreg"))        # whole company only
-        .join(filings.lazy().select("adsh", "cik", "known_at", "filed"), on="adsh")
+        right_unit.lazy()
         .select("cik", "concept", pl.col("ddate").str.to_date("%Y%m%d", strict=False).alias("period_end"),
                 pl.col("qtrs").cast(pl.Int8, strict=False), pl.col("value").cast(pl.Float64, strict=False),
                 "known_at", "adsh", "rank", "filed")

@@ -47,3 +47,14 @@ parts. 10 basis points per dollar traded; no borrowing costs.
 2. The replay audit on five dates, for the honest version (must show no difference) and the naive one (must show some,
    otherwise the audit itself is broken).
 3. SHA-256 of every SEC file, because the SEC has replaced files before.
+
+## Changes after the first run
+
+The first run is commit "Results of the first real run, as printed". No setting, factor, price or trading rule was
+changed after it, and the daily returns of all five versions are identical. Four things about the *report* were wrong:
+
+- "Values from the future" was 100% for every version but the honest one. One late company makes a whole ranking late,
+  which is right for the gate and useless as a number. It now counts the companies whose own data was not public yet.
+- The replay table compared the naive version's differences with the honest version's number of values.
+- The filing delay could be measured from the date of the share count on the cover, which is weeks after the period ends.
+- Rows about a part of a company, and rows in another unit, were dropped without being counted.

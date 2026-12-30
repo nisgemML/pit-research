@@ -50,7 +50,7 @@ def write(graph: Graph, config: dict, docs: Path, note: str = "") -> Path:
         f"(95% interval {_pct(main['low'])} to {_pct(main['high'])}; the interval "
         f"{'does not include' if excludes_zero else 'includes'} zero).\n",
         _table(["combined strategy", "return a year", "volatility", "Sharpe", "rank IC", "worst loss",
-                "turnover a year", "values from the future"],
+                "turnover a year", "companies using data from the future"],
                [[LABEL[v], _pct(r["annual_return"]), f"{100 * r['annual_vol']:.1f}%", f"{r['sharpe']:.2f}",
                  f"{r['ic']:.4f}", f"{100 * r['max_drawdown']:.1f}%", f"{r['annual_turnover']:.1f}x",
                  f"{100 * r['leaking_values']:.1f}%"] for v, r in pick.items()]),
@@ -80,9 +80,10 @@ def write(graph: Graph, config: dict, docs: Path, note: str = "") -> Path:
                                               if k not in ("filings", "facts", "rows_used_concepts")) + ".\n",
         "## Replay audit\n",
         "Everything published after the date was deleted, all factors were rebuilt from the raw tables, and that "
-        "day's values were compared with the ones from the full data.\n",
-        _table(["date", "values compared", "honest: different", "naive: different"],
-               [[h["date"], f"{h['values']:,}", f"{h['different']:,}", f"{n['different']:,}"]
+        "day's values were compared with the ones from the full data. Values are ranks, so one changed company "
+        "moves many others.\n",
+        _table(["date", "honest: compared", "different", "naive: compared", "different"],
+               [[h["date"], f"{h['values']:,}", f"{h['different']:,}", f"{n['values']:,}", f"{n['different']:,}"]
                 for h, n in zip(replay["honest"], replay["naive"], strict=True)]),
     ]
     docs.mkdir(parents=True, exist_ok=True)

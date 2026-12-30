@@ -110,6 +110,7 @@ pit fetch-sec --contact you@example.com     # 67 files, about 6 GB; the SEC asks
 pit build                                   # parse, and report on filing delays and restatements
 pit fetch-prices                            # daily prices from Yahoo; can be stopped and continued
 pit study                                   # five versions, audits, docs/results.md
+python tools/check_results.py               # is the result believable?
 
 pit sql "SELECT period_end, qtrs, value, known_at FROM facts_asof(TIMESTAMP '2018-05-01 16:00')
          WHERE cik = 320193 AND concept = 'revenue' ORDER BY period_end DESC LIMIT 5"
