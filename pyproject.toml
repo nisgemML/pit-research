@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pit-research"
+version = "0.1.0"
+description = "A point-in-time equity research platform where a backtest cannot see the future"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["numpy>=2.0", "polars>=2.0", "duckdb>=1.4", "pyarrow>=17", "numba>=0.61", "matplotlib>=3.9"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov", "hypothesis>=6.100", "ruff>=0.6", "mypy>=1.11", "pandas>=2.2"]
+yahoo = ["yfinance>=1.0"]
+
+[project.scripts]
+pit = "pit.cli:entry"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "NPY"]
+[tool.ruff.lint.per-file-ignores]
+"tools/break_it.py" = ["E501"]
+
+[tool.mypy]
+packages = ["pit"]
+mypy_path = "src"
+ignore_missing_imports = true
+check_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

@@ -1,0 +1,14 @@
+# Settings of the real study. Fixed before the first run; see docs/study.md.
+first_quarter = "2010q1"    # SEC files to use
+last_quarter = "2026q3"
+start = "2012-01-01"        # trading days to use
+end = "2026-09-30"
+prices = "yahoo"            # or "wiki", with your own copy in data/wiki_prices.csv
+
+top = 1500                  # companies held in the universe, by 60-day dollar volume
+min_price = 5.0
+every = 5                   # days between decisions
+tranches = 4                # each decision is held for this many decisions
+fraction = 0.2              # long the best fifth, short the worst fifth
+delay = 1                   # trade at the close one day after the decision
+cost_bps = 10.0             # per dollar traded
