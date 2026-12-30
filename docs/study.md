@@ -48,6 +48,43 @@ parts. 10 basis points per dollar traded; no borrowing costs.
    otherwise the audit itself is broken).
 3. SHA-256 of every SEC file, because the SEC has replaced files before.
 
+## Results
+
+Full tables: [results.md](results.md). Run on 30 December 2026.
+
+**Main number: 8.0 points a year** (95% interval 6.5 to 9.6). The honest strategy earned nothing after costs; the naive
+one shows a Sharpe ratio of 0.93.
+
+| prediction | result | |
+| --- | --- | --- |
+| A typical report arrives after 40 days | median 44 days | close |
+| The naive version gains about 4 points a year | 8.0, interval 6.5 to 9.6 | **wrong**, half the real size |
+| Using numbers too early matters far more than corrections, which add less than 0.5 points | early +8.3, restated +0.3 (interval -0.2 to +0.7) | right |
+| Earnings growth gains most, then sales growth | earnings growth +5.9, earnings yield +5.7, sales growth +3.8 | second place wrong; first place too close to call |
+
+**Why the size was wrong.** The prediction said that averaging seven factors would water the effect down. It did the
+opposite: the combined strategy gained more than any single factor. A likely reason is that several factors carry the
+same news, so averaging removes their separate noise and keeps the part they share. This was not tested.
+
+**Is it believable?** `tools/check_results.py` asks the obvious questions:
+
+- The gap is positive in 14 of 15 years. In 2025 it was -0.1.
+- With every one-day price move capped at 20% it is still 8.0 points, so a few wild moves do not make it.
+- Microsoft's revenue for the year to June 2017 is in the store twice, as first reported and as restated, each with its
+  date. Apple's market value does not jump on its 4-for-1 split.
+- The replay audit rebuilt five dates without the future: 0 of 45,626 honest values changed.
+
+**What it does not show**
+
+- It is not the size of the mistake in *your* backtest. That depends on the factors, the holding period and the universe.
+- Part of the 8 points was public before the filing. Companies often announce earnings in a press release days or weeks
+  before the 10-Q, and the honest version does not see it. So less than 8 points needed real foresight.
+- The honest strategy is not a good one, and was not meant to be. It lost half its capital per side between 2014 and
+  2021 and got it back.
+- Restatements did not matter *here*. 47% of the companies used at least one number that was corrected later, but most
+  corrections are small, and ranks hide small changes.
+- Dead companies are missing from the prices.
+
 ## Changes after the first run
 
 The first run is commit "Results of the first real run, as printed". No setting, factor, price or trading rule was

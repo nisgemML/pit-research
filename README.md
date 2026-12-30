@@ -5,16 +5,33 @@
 A point-in-time equity research platform in Python. It is built so that a backtest cannot use a number before the
 number was public, and it measures what happens when one does.
 
-A company's March quarter is published in May, and may be corrected in August. A normal table has one row for
-that quarter, so a backtest running in April happily uses it. The backtest then shows a profit that nobody could
-have earned. Here every number has two times, the period it describes and the moment it became public, and the
-second one follows it through every calculation.
+Microsoft first reported revenue of $89,950 million for the year to June 2017, in August 2017. A year later it restated
+the same year to $96,571 million. Many tables keep one number per year, with no date. A backtest on such a table uses
+the second number in July 2017, before either was public. Here every number has two times, the period it describes and
+the moment it became public, and the second one follows it through every calculation.
 
-![The same strategy on five versions of the data](docs/synthetic.png)
+## What it found
 
-*A synthetic market of 3,000 companies in which accounting data is worth nothing once it is public. The honest
-version loses its trading costs, as it should. The naive version, which has the most common mistake, shows a Sharpe
-ratio of 3.*
+The same seven-factor stock strategy, run on five versions of the accounting data: 4,806 US companies, 2012 to 2026,
+after costs.
+
+| version of the data | when a number is used | which value | return a year | Sharpe |
+| --- | --- | --- | ---: | ---: |
+| **honest** | when it was filed | the one known then | **+0.0%** | 0.00 |
+| early | at the end of its period | first reported | +8.3% | 0.96 |
+| restated | when it was filed | last reported | +0.3% | 0.04 |
+| **naive** | at the end of its period | last reported | **+8.0%** | 0.93 |
+| lagged | 90 days after its period | last reported | -0.1% | -0.01 |
+
+**The whole profit of the naive version comes from seeing the future:** 8.0 points a year (95% interval 6.5 to 9.6).
+Nearly all of it is timing. Later corrections add 0.3 points, which cannot be told apart from zero, and the usual
+90-day delay removes the problem for this strategy.
+
+![One strategy on five versions of the data](docs/growth.png)
+
+The predictions were [committed](docs/predictions.md) before the first run. The size was wrong: about 4 points
+predicted, 8.0 found. [What was right and wrong, and what this does not show](docs/study.md#results) ·
+[all results](docs/results.md) · [limitations](docs/limitations.md)
 
 ## Try it
 
@@ -75,8 +92,8 @@ alarm. On random formulas the gate refuses exactly those that look ahead. In 25 
 
 ## Does the backtest tell the truth?
 
-The synthetic market gives a known answer. Average over 16 markets, combined strategy, before costs
-(`tools/calibrate.py`):
+A real market has no answer key, so there is also a synthetic one in which accounting data is worth nothing once it is
+public. Average over 16 such markets, combined strategy, before costs (`tools/calibrate.py`):
 
 | what the data is worth after it is public | honest version | naive version |
 | --- | ---: | ---: |
@@ -96,13 +113,12 @@ So the honest version finds nothing where there is nothing, and finds a real eff
 | rank every day | 0.53 s | 243 ms | 2x |
 
 The panel steps also carry the known-time of every cell; the pandas versions do not. The backtest takes 63 ms.
-The whole study at 3,000 companies and 14 years takes about 2 minutes and at most 4 GB of memory.
+On a laptop (WSL2, 8 threads) the real study takes about two and a half minutes once the SEC files are parsed. It needs
+about 5 GB of memory.
 
-## The real study
+## Run the real study
 
-How much of a strategy's profit comes only from seeing data too early? The design is in
-[docs/study.md](docs/study.md), and the settings are in [study.toml](study.toml). The predictions are committed before the first run on real
-data. **The real run has not been done yet**; its results will be in `docs/results.md`.
+The design is in [docs/study.md](docs/study.md) and the settings are in [study.toml](study.toml).
 
 ```bash
 pip install -e ".[yahoo]"
