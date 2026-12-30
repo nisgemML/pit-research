@@ -76,7 +76,7 @@ def test_a_silent_refusal_is_not_recorded_as_no_such_company(tmp_path):
 def test_a_company_yahoo_does_not_have_is_asked_for_twice_then_skipped(tmp_path):
     yahoo = FakeYahoo(dead=["B"])
     prices.fetch_yahoo(["A", "B"], "2020-01-01", "2020-02-01", tmp_path, 2, yahoo, None)
-    assert fetched(tmp_path) == ["A"] and yahoo.calls == [["A", "AAPL", "B"], ["AAPL", "B"]]
+    assert fetched(tmp_path) == ["A"] and [sorted({*c} - prices.CANARIES) for c in yahoo.calls] == [["A", "B"], ["B"]]
 
 
 def test_a_long_refusal_stops_and_a_second_run_continues(tmp_path):
@@ -89,12 +89,32 @@ def test_a_long_refusal_stops_and_a_second_run_continues(tmp_path):
     assert fetched(tmp_path) == ["A", "B"] and len(yahoo.calls) == 1
 
 
-def test_reads_the_table_shape_that_yfinance_returns(monkeypatch):
-    """Column names and order as returned by yfinance 1.9 with group_by="ticker"."""
+def test_a_refusal_in_the_middle_of_a_batch_is_noticed(tmp_path):
+    """Some companies answered, then Yahoo stopped: B looks as if it did not exist."""
+    yahoo, naps = FakeYahoo(), []
+    whole = yahoo.__call__
+
+    def cut_off(names, start, end):
+        got = whole(names, start, end)
+        return got.filter(~pl.col("ticker").is_in(["B", "MSFT"])) if len(yahoo.calls) == 1 else got
+    prices.fetch_yahoo(["A", "B"], "2020-01-01", "2020-02-01", tmp_path, 2, cut_off, naps.append)
+    assert fetched(tmp_path) == ["A", "B"] and naps == [30]
+
+
+def test_a_batch_with_missing_companies_through_the_real_yfinance(monkeypatch):
+    """Only the network call is replaced. For a company without data yfinance builds a table of its
+    own, with fewer columns; this stopped the first real download."""
     yfinance = pytest.importorskip("yfinance")
-    fields = ["Open", "High", "Low", "Close", "Adj Close", "Volume", "Stock Splits", "Dividends"]
-    columns = pd.MultiIndex.from_product([["AAPL", "GONE"], fields], names=["Ticker", "Price"])
-    wide = pd.DataFrame(1.0, index=pd.to_datetime(["2020-01-02", "2020-01-03"]), columns=columns)
-    wide["GONE"] = np.nan
-    monkeypatch.setattr(yfinance, "download", lambda names, **kw: wide)
-    assert prices._download(["AAPL", "GONE", "NEVER"], "a", "b")["ticker"].to_list() == ["AAPL", "AAPL"]
+
+    def history(self, **options):
+        if self.ticker == "GONE":
+            raise ValueError("possibly delisted; no price data found")
+        assert options["auto_adjust"] is False and options["actions"] is True
+        days = pd.DatetimeIndex(["2020-01-02", "2020-01-03"], tz="America/New_York", name="Date")
+        return pd.DataFrame({"Open": 1.0, "High": 1.0, "Low": 1.0, "Close": 2.0, "Adj Close": 3.0, "Volume": 4,
+                             "Dividends": 0.0, "Stock Splits": 0.0}, index=days)
+    monkeypatch.setattr(yfinance.Ticker, "history", history)
+    got = prices._download(["AAPL", "GONE", "MSFT"], "2020-01-01", "2020-02-01")
+    assert got["ticker"].to_list() == ["AAPL", "AAPL", "MSFT", "MSFT"]
+    assert got.row(0) == (date(2020, 1, 2), "AAPL", 2.0, 3.0, 0.0, 4.0)
+    assert prices._download(["GONE"], "2020-01-01", "2020-02-01").is_empty()

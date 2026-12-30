@@ -6,7 +6,7 @@ import pandas as pd
 import polars as pl
 import pytest
 
-from pit import cli, sec, study, synthetic
+from pit import cli, prices, sec, study, synthetic
 
 yfinance = pytest.importorskip("yfinance")
 
@@ -29,7 +29,7 @@ def websites(tmp_path, monkeypatch):
         assert options["auto_adjust"] is False and options["group_by"] == "ticker"
         out = {}
         for name in names:
-            t = table.filter(pl.col("ticker") == ("TAAA" if name == "AAPL" else name)).sort("date")
+            t = table.filter(pl.col("ticker") == ("TAAA" if name in prices.CANARIES else name)).sort("date")
             split = t["split_ratio"].to_numpy()
             later = np.cumprod(split[::-1])[::-1] / split
             frame = pd.DataFrame({"Close": t["close"].to_numpy() / later, "Adj Close": t["adj_close"].to_numpy(),
@@ -68,7 +68,6 @@ def test_every_command_in_order(websites, capsys):
 
 
 def test_yahoo_and_wiki_give_the_same_prices(websites):
-    from pit import prices
     run = lambda *a: cli.main(["--workers", "1", *a])  # noqa: E731
     run("fetch-sec", "--contact", "me@example.com")
     run("fetch-prices")

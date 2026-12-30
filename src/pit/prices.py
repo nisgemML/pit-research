@@ -54,7 +54,9 @@ def from_yahoo(raw: pl.DataFrame) -> pl.DataFrame:
         .with_columns((pl.col("close") * later).alias("close"), (pl.col("volume") / later).alias("volume")))
 
 
-CANARY = "AAPL"      # certainly exists, so if it is missing from an answer Yahoo is refusing us
+# These certainly exist, so if one is missing from an answer Yahoo is refusing us. Several, because
+# yfinance asks in random order and a refusal can begin in the middle of a batch.
+CANARIES = {"AAPL", "IBM", "KO", "MSFT", "XOM"}
 
 
 def _download(names: list[str], start: str, end: str) -> pl.DataFrame:
@@ -66,6 +68,8 @@ def _download(names: list[str], start: str, end: str) -> pl.DataFrame:
         if wide is None or name not in wide.columns.get_level_values(0):
             continue
         one = wide[name].dropna(subset=["Close"])
+        if one.empty:               # no data; yfinance then leaves out the "Stock Splits" column too
+            continue
         rows.append(pl.DataFrame({
             "date": [d.date() for d in one.index], "ticker": [name] * len(one),
             "close": one["Close"].to_numpy(float), "adj": one["Adj Close"].to_numpy(float),
@@ -79,7 +83,7 @@ def fetch_yahoo(tickers: list[str], start: str, end: str, folder: Path, batch: i
     """Download in batches. Finished batches are kept, so a stopped run can be continued.
 
     When Yahoo refuses, yfinance returns an empty table and no error. We must not record that
-    as "no such company", so every request also asks for a company that certainly exists."""
+    as "no such company", so every request also asks for companies that certainly exist."""
     folder.mkdir(parents=True, exist_ok=True)
     for i in range(0, len(tickers), batch):
         names = tickers[i:i + batch]
@@ -89,8 +93,8 @@ def fetch_yahoo(tickers: list[str], start: str, end: str, folder: Path, batch: i
         found = pl.DataFrame(schema=RAW)
         missing, answered, wait = names, 0, 30.0
         while missing and answered < 2:                 # ask a second time for what the first answer lacked
-            got = download(sorted({*missing, CANARY}), start, end)
-            if CANARY in got["ticker"]:
+            got = download(sorted({*missing, *CANARIES}), start, end)
+            if set(got["ticker"]) >= CANARIES:
                 answered += 1
             elif wait > 1000:
                 raise ConnectionError("Yahoo is refusing requests. Wait an hour and run the same command again; "
